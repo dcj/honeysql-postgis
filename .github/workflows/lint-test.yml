@@ -1,0 +1,43 @@
+name: lint-test
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ['21', '25']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - uses: DeLaGuardo/setup-clojure@13.2
+        with:
+          cli: latest
+          clj-kondo: latest
+
+      # Every dependency is on Maven Central, so no credentials are needed:
+      # this library declares Clojure alone, and the test alias adds kaocha and
+      # honeysql.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: ${{ runner.os }}-cljdeps-${{ hashFiles('deps.edn') }}
+          restore-keys: ${{ runner.os }}-cljdeps-
+
+      - name: Lint
+        run: clj-kondo --lint src test build.clj --fail-level error
+
+      - name: Test
+        run: clojure -M:test

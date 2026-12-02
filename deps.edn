@@ -1,31 +1,32 @@
 {:paths ["src" "resources"]
 
- :mvn/repos {"acn-snapshots" {:url "https://repo.deps.co/aircraft-noise/snapshots"}
-             "acn-releases"  {:url "https://repo.deps.co/aircraft-noise/releases"}}
-
- :deps
- {org.clojure/clojure {:mvn/version "1.10.3"}}
+ ;; NO honeysql DEPENDENCY, deliberately. Every function here returns a plain
+ ;; vector in HoneySQL's DSL and nothing calls HoneySQL, so declaring it would
+ ;; force a version on consumers for no benefit. The vectors are compatible
+ ;; with HoneySQL 2.
+ :deps {org.clojure/clojure {:mvn/version "1.12.3"}}
 
  :aliases
- {:mvn/artifact-id honeysql-postgis
-  :mvn/group-id    com.dcj
-  :mvn/version     "0.3.0-SNAPSHOT"
-  :jar/filename    "honeysql-postgis.jar"
+ {:build {:extra-paths ["src"]
+          :deps {io.github.clojure/tools.build
+                 {:git/tag "v0.10.10" :git/sha "deedd62"}
+                 slipset/deps-deploy       {:mvn/version "0.2.2"}
+                 com.dcj/codox-md          {:mvn/version "0.2.0"}
+                 com.dcj/build-provenance  {:mvn/version "0.2.0"}}
+          :ns-default build}
 
-  :jar {:replace-deps
-        {com.github.seancorfield/depstar {:mvn/version "2.0.216"}}
-        :exec-fn hf.depstar/jar
-        :exec-args {:jar         :jar/filename
-                    :artifact-id :mvn/artifact-id
-                    :group-id    :mvn/group-id
-                    :version     :mvn/version
-                    :sync-pom    true}}
+  :test {:extra-paths ["test"]
+         :extra-deps {lambdaisland/kaocha {:mvn/version "1.91.1392"}
+                      ;; To assert the rendered SQL rather than the vector: the
+                      ;; point of each helper is what HoneySQL makes of it.
+                      com.github.seancorfield/honeysql {:mvn/version "2.4.980"}}
+         :main-opts ["-m" "kaocha.runner" "--config-file" "tests.edn"]}
 
-  :deploy {:extra-deps {com.dcj/deps-deploy {:mvn/version "2.0.999-SNAPSHOT"}}
-           :exec-fn deps-deploy.deps-deploy/deploy
-           :exec-args {:installer :remote
-                       :sign-releases? false
-                       :artifact :jar/filename
-                       :repository "acn-snapshots"}}}
-
- }
+  :nrepl {:extra-paths ["dev" "test"]
+          :extra-deps {nrepl/nrepl              {:mvn/version "1.6.0"}
+                       cider/cider-nrepl        {:mvn/version "0.50.3"}
+                       com.dcj/clj-doc-browse   {:mvn/version "0.1.0"}
+                       com.github.seancorfield/honeysql {:mvn/version "2.4.980"}}
+          :jvm-opts ["-Djdk.attach.allowAttachSelf"]
+          :main-opts ["-m" "nrepl.cmdline"
+                      "--middleware" "[cider.nrepl/cider-middleware]"]}}}
